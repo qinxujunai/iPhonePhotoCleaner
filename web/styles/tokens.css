@@ -1,0 +1,147 @@
+/* Apple macOS 原生克制设计系统（默认浅色，支持深色自适应） */
+:root {
+  --bg-canvas: #f5f5f7;
+  --bg-surface: #ffffff;
+  --bg-surface-secondary: #eceef2;
+  --bg-sidebar: rgba(242, 242, 245, 0.88);
+  --bg-toolbar: rgba(255, 255, 255, 0.84);
+  --bg-elevated: rgba(255, 255, 255, 0.92);
+
+  /* Liquid Glass 光学表面与全站控件材质 Token */
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.82);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --glass-control-bg: rgba(255, 255, 255, 0.72);
+  --glass-control-hover: rgba(255, 255, 255, 0.92);
+  --glass-control-border: rgba(0, 0, 0, 0.085);
+  --glass-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 3px rgba(0, 0, 0, 0.045);
+  --glass-input-bg: rgba(118, 118, 128, 0.11);
+  --glass-menu-bg: rgba(252, 252, 254, 0.86);
+  --glass-track-bg: rgba(120, 120, 128, 0.22);
+  --glass-track-fill: rgba(29, 29, 31, 0.42);
+  --glass-thumb-bg: rgba(255, 255, 255, 0.98);
+  --glass-thumb-border: rgba(0, 0, 0, 0.14);
+
+  /* 克制按钮与选中态 Token（告别廉价亮蓝发光与大黑块） */
+  --btn-primary-bg: rgba(29, 29, 31, 0.88);
+  --btn-primary-hover: rgba(29, 29, 31, 0.96);
+  --btn-primary-fg: #ffffff;
+  --btn-danger-bg: #ff3b30;
+  --btn-danger-hover: #e53228;
+  --btn-surface-bg: rgba(255, 255, 255, 0.78);
+
+  --nav-active-bg: rgba(0, 0, 0, 0.068);
+  --nav-hover-bg: rgba(0, 0, 0, 0.038);
+
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #8e8e93;
+
+  --border-hairline: rgba(0, 0, 0, 0.065);
+  --border-strong: rgba(0, 0, 0, 0.13);
+
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+
+  --green: #34c759;
+  --green-text: #168332;
+  --green-soft: rgba(52, 199, 89, 0.14);
+
+  --red: #ff3b30;
+  --red-hover: #e12d23;
+  --red-soft: rgba(255, 59, 48, 0.11);
+
+  --amber: #ff9500;
+  --amber-soft: rgba(255, 149, 0, 0.14);
+
+  /* 存储分布对齐 Apple iOS / macOS 官方「储存空间」红 → 橙 → 黄 → 深灰 → 浅灰色系 */
+  --bar-video: #f24b4b;
+  --bar-photo: #f59a23;
+  --bar-screenshot: #f5c638;
+  --bar-reclaim: #8e8e93;
+  --bar-track: #e5e5ea;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.03), 0 6px 20px rgba(0, 0, 0, 0.035);
+  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.05), 0 14px 30px rgba(0, 0, 0, 0.075);
+  --shadow-glass: 0 6px 20px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --shadow-macbook: 0 26px 60px rgba(0, 0, 0, 0.24), 0 8px 20px rgba(0, 0, 0, 0.12);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Monaco, monospace;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #000000;
+  --bg-surface: #1c1c1e;
+  --bg-surface-secondary: #2c2c2e;
+  --bg-sidebar: rgba(26, 26, 28, 0.84);
+  --bg-toolbar: rgba(24, 24, 26, 0.84);
+  --bg-elevated: rgba(44, 44, 46, 0.9);
+
+  --glass-bg: rgba(44, 44, 46, 0.68);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --glass-control-bg: rgba(255, 255, 255, 0.095);
+  --glass-control-hover: rgba(255, 255, 255, 0.16);
+  --glass-control-border: rgba(255, 255, 255, 0.15);
+  --glass-control-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --glass-input-bg: rgba(255, 255, 255, 0.09);
+  --glass-menu-bg: rgba(40, 40, 44, 0.86);
+  --glass-track-bg: rgba(255, 255, 255, 0.18);
+  --glass-track-fill: rgba(255, 255, 255, 0.58);
+  --glass-thumb-bg: rgba(248, 248, 250, 0.94);
+  --glass-thumb-border: rgba(255, 255, 255, 0.45);
+
+  --btn-primary-bg: rgba(245, 245, 247, 0.9);
+  --btn-primary-hover: rgba(255, 255, 255, 0.98);
+  --btn-primary-fg: #1d1d1f;
+  --btn-danger-bg: #ff453a;
+  --btn-danger-hover: #ff5b52;
+  --btn-surface-bg: rgba(44, 44, 46, 0.72);
+
+  --nav-active-bg: rgba(255, 255, 255, 0.12);
+  --nav-hover-bg: rgba(255, 255, 255, 0.06);
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-tertiary: #6e6e73;
+
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+
+  --accent: #0a84ff;
+  --accent-hover: #3198ff;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+
+  --green: #30d158;
+  --green-text: #30d158;
+  --green-soft: rgba(48, 209, 88, 0.18);
+
+  --red: #ff453a;
+  --red-hover: #ff6961;
+  --red-soft: rgba(255, 69, 58, 0.18);
+
+  --amber: #ff9f0a;
+  --amber-soft: rgba(255, 159, 10, 0.18);
+
+  /* 暗色模式存储分布对齐 Apple iOS / macOS 官方「储存空间」色系 */
+  --bar-video: #ff5b52;
+  --bar-photo: #ff9f1a;
+  --bar-screenshot: #ffd633;
+  --bar-reclaim: #8e8e93;
+  --bar-track: #38383a;
+
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-card-hover: 0 12px 30px rgba(0, 0, 0, 0.55);
+  --shadow-glass: 0 10px 26px rgba(0, 0, 0, 0.45);
+  --shadow-sheet: 0 28px 72px rgba(0, 0, 0, 0.7), 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  --shadow-macbook: 0 28px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}

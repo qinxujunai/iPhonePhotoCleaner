@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iPhone 相册瘦身</title>
+  <link rel="stylesheet" href="/styles/tokens.css" />
+  <link rel="stylesheet" href="/styles/app.css" />
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- 左侧 macOS 克制导航边栏 -->
+  <aside class="sidebar">
+    <div id="deviceCard" class="device-card" role="button" tabindex="0" title="查看硬件与相册体检">
+      <div class="device-row">
+        <div id="deviceIconSlot" class="device-icon"></div>
+        <div class="device-info-col">
+          <div id="deviceName" class="device-name">未连接 iPhone</div>
+          <div class="device-status">
+            <span id="deviceStatusDot" class="status-dot offline"></span>
+            <span id="deviceStatusText">未连接</span>
+          </div>
+        </div>
+      </div>
+      <div class="device-meter-wrap">
+        <div class="device-meter">
+          <div id="meterVideo" class="device-meter-video" style="width:0%"></div>
+          <div id="meterPhoto" class="device-meter-photo" style="width:0%"></div>
+        </div>
+        <div id="deviceCapacity" class="device-cap">
+          <span>照片与视频</span>
+          <span class="tabular">--</span>
+        </div>
+        <div id="deviceCapSub" class="device-cap-sub tabular">连接手机后同步</div>
+      </div>
+    </div>
+
+    <nav id="sidebarNav" class="nav-list"></nav>
+
+    <div class="sidebar-footer">
+      <button id="btnThemeToggle" type="button"></button>
+      <button id="btnShortcuts" type="button"><span id="btnShortcutsIcon" style="display:flex;"></span><span>快捷键</span></button>
+    </div>
+  </aside>
+
+  <!-- 右侧主工作区 -->
+  <section class="workspace">
+    <header class="toolbar">
+      <h1 id="viewTitle" class="view-title">总览</h1>
+
+      <div class="toolbar-right">
+        <div class="search-box">
+          <span id="searchIconSlot" class="search-icon"></span>
+          <input id="searchInput" type="text" placeholder="搜索照片、文字或日期" />
+          <button id="btnSearchClear" class="search-clear-btn hidden" type="button" aria-label="清空搜索">×</button>
+          <span class="kbd-badge">⌘K</span>
+        </div>
+        <div id="sortMenuWrap" class="glass-select-wrap">
+          <button id="sortTriggerBtn" class="glass-pill-btn sort-trigger-btn" type="button" aria-haspopup="listbox" aria-expanded="false">
+            <span id="sortTriggerLabel">按最新</span>
+            <span id="sortChevronIcon" class="sort-chevron"></span>
+          </button>
+          <div id="sortMenuPopover" class="glass-popover-menu" role="listbox" aria-label="排序"></div>
+        </div>
+        <div class="zoom-control" title="调整缩略图大小">
+          <input id="zoomSlider" type="range" min="132" max="260" step="8" value="176" aria-label="缩略图大小" />
+        </div>
+        <button id="btnRescan" class="btn-pill btn-glass-rescan" type="button">
+          <span id="btnRescanIcon" class="rescan-icon" style="display:flex;"></span>
+          <span id="btnRescanText">同步</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="scroll-area">
+      <div id="subToolbar" class="sub-toolbar"></div>
+      <div id="contentArea"></div>
+    </main>
+  </section>
+</div>
+
+<!-- 顶部轻提示 Toast -->
+<div id="appleToast" class="toast" role="status"></div>
+
+<!-- 悬浮可拖拽迷你 MacBook Pro（严丝合缝一体化机身 + macOS 原生弹簧收放 + 居中灵动岛） -->
+<aside id="macbookWidget" class="macbook-widget hidden" data-mood="offline" aria-label="连接与运行终端">
+  <div class="macbook-lid">
+    <div class="macbook-cam-dot" aria-hidden="true"></div>
+    <div class="macbook-screen">
+      <div id="macbookMenubar" class="macbook-menubar" title="按住此处可自由拖拽位置">
+        <div class="traffic-lights">
+          <button id="tlClose" class="tl-btn red" type="button" title="收起"></button>
+          <button id="tlMinimize" class="tl-btn yellow" type="button" title="收起"></button>
+          <button id="tlExpand" class="tl-btn green" type="button" title="放大 / 还原"></button>
+        </div>
+
+        <div class="macbook-status-slot">
+          <div id="dynamicIsland" class="dynamic-island">
+            <span class="di-dot"></span>
+            <span class="di-spinner"></span>
+            <span id="diText" class="di-text tabular">未连接</span>
+          </div>
+        </div>
+
+        <div class="macbook-menu-right">
+          <div class="seg-switch">
+            <button id="segLogs" class="seg-btn active" type="button">终端</button>
+            <button id="segGuide" class="seg-btn" type="button">指引</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="macbook-viewport">
+        <div class="term-pane">
+          <div id="termLogs" class="term-logs"></div>
+          <div id="guidePane" class="guide-pane">
+            <div class="guide-step">
+              <span class="guide-num">1</span>
+              <div>
+                <div class="guide-title">用数据线连接 iPhone 与 Mac</div>
+                <div class="guide-sub">请使用支持数据传输的 USB 线。</div>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-num">2</span>
+              <div>
+                <div class="guide-title">解锁手机并信任此电脑</div>
+                <div class="guide-sub">若首次连接弹出「信任此电脑」，请点击信任并输密码。</div>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-num">3</span>
+              <div>
+                <div class="guide-title">悬停按空格预览确认后清理</div>
+                <div class="guide-sub">删除会直接从 iPhone 彻底释放空间，不在 Mac 留备份垃圾，删前请预览确认。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pet-status-bar">
+          <div class="pet-stage" title="点点我">
+            <canvas id="pixelPetCanvas" class="pet-canvas" width="58" height="28"></canvas>
+          </div>
+          <div id="petCaption" class="pet-caption">用数据线连接 iPhone 以同步相册</div>
+          <div id="petPct" class="pet-pct tabular"></div>
+        </div>
+
+        <div class="term-progress-bar">
+          <div id="termProgressFill" class="term-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="macbookBase" class="macbook-base" title="按住拖动位置，双击底座丝滑归位"></div>
+  <div class="macbook-feet" aria-hidden="true"><span></span><span></span></div>
+</aside>
+
+<!-- 收起后的右下角悬浮小胶囊 -->
+<button id="macbookDockPill" class="macbook-dock-pill hidden" type="button" title="展开迷你控制台">
+  <span id="dockStatusDot" class="status-dot offline"></span>
+  <span id="dockTerminalIcon" style="display:flex;"></span>
+  <span id="dockPillText">未连接</span>
+</button>
+
+<!-- 底部悬浮操作灵动岛 -->
+<div id="floatingIsland" class="floating-island">
+  <div class="island-info tabular">
+    已选 <strong id="selectedCount" class="island-metric">0</strong> 项 ·
+    <strong id="selectedBytes" class="island-metric">0 B</strong>
+  </div>
+  <div class="island-actions">
+    <button id="btnClearSelection" type="button">清空</button>
+    <button id="btnExportManifest" type="button">导出</button>
+    <button id="btnOpenDelete" class="danger solid" type="button">永久删除</button>
+  </div>
+</div>
+
+<!-- 左上角设备卡点击展开：硬件与相册体检浮层 -->
+<div id="devicePopover" class="device-popover" role="dialog" aria-label="iPhone 硬件与相册体检"></div>
+
+<!-- Quick Look 大图 / 纯流式原生视频预览弹窗 -->
+<div id="quickLookModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="quicklook-stage">
+      <img id="quickLookBackdrop" class="quicklook-backdrop hidden" src="" alt="" aria-hidden="true" />
+      <img id="quickLookImg" class="quicklook-img" src="" alt="Quick Look 预览" />
+      <div id="qlPhotoBadge" class="ql-photo-badge hidden"></div>
+      <video id="quickLookVideo" class="quicklook-video hidden" controls playsinline preload="auto"></video>
+      <div id="quickLookVideoOverlay" class="quicklook-video-overlay hidden">
+        <div id="qlSpinnerSlot" class="ql-apple-spinner"></div>
+        <div id="qlOverlayText" class="ql-overlay-text hidden"></div>
+        <button id="qlRetryBtn" class="ql-retry-btn hidden" type="button">重试</button>
+      </div>
+    </div>
+    <div id="quickLookMeta" class="ql-meta"></div>
+    <div class="ql-footer">
+      <div class="ql-nav-group">
+        <button id="quickLookPrev" class="btn-pill" type="button"><span id="quickLookPrevIcon" class="btn-icon-slot"></span><span>上一项</span></button>
+        <button id="quickLookNext" class="btn-pill" type="button"><span>下一项</span><span id="quickLookNextIcon" class="btn-icon-slot"></span></button>
+      </div>
+      <div class="ql-action-group">
+        <button id="quickLookToggleBtn" class="btn-pill ql-toggle-btn" type="button">待删 (X)</button>
+        <button id="quickLookClose" class="primary btn-pill" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- macOS 原生 Alert Sheet 一键确认弹窗 -->
+<div id="deleteModal" class="modal-backdrop">
+  <div class="alert-sheet" role="dialog" aria-modal="true" aria-labelledby="alertDeleteTitle">
+    <div id="alertTrashIcon" class="alert-icon"></div>
+    <div id="alertPreviewStack" class="alert-preview-stack hidden"></div>
+    <h2 id="alertDeleteTitle" class="alert-title">要永久删除吗？</h2>
+    <p id="alertDeleteDesc" class="alert-desc"></p>
+    <div class="alert-actions">
+      <button id="btnCancelDelete" type="button">取消</button>
+      <button id="btnConfirmDelete" class="danger solid" type="button"><span>确认删除</span><span class="btn-kbd-hint">⏎</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- 快捷键速查弹窗 -->
+<div id="shortcutsModal" class="modal-backdrop">
+  <div class="modal-card shortcuts-card">
+    <h2 class="shortcuts-title">键盘快捷键</h2>
+    <div class="shortcuts-list">
+      <div class="shortcut-row"><kbd class="shortcut-kbd">⌘K</kbd><span>聚焦搜索框</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">Space</kbd><span>悬停快速预览 / 再次按下关闭</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">P / K</kbd><span>视频预览中播放或暂停</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">X</kbd><span>悬停卡片或预览中标记 / 取消待删</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">Enter</kbd><span>有选中项时呼出删除确认 / 再次按下确认删除</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">← / →</kbd><span>预览中切换上一项 / 下一项</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">Shift + 点击</kbd><span>范围连选多张照片</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">Esc</kbd><span>关闭当前浮层</span></div>
+      <div class="shortcut-row"><kbd class="shortcut-kbd">?</kbd><span>显示 / 隐藏快捷键速查</span></div>
+    </div>
+    <div class="shortcuts-footer">
+      <button id="btnCloseShortcuts" class="primary btn-pill" type="button">好</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>
