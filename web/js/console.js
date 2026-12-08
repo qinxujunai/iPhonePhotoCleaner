@@ -1,9 +1,10 @@
 /**
- * 迷你 MacBook Pro 控制台（像素级居中灵动岛 + 纯净苹果文案 + 像素萌宠）
+ * 迷你 MacBook Pro 控制台 · 业务适配层
+ * 机身、灵动岛、三花猫、拖拽磁吸与日志渲染统一由共享组件 ./macbook/ 提供（与「灵枢」同源）。
  */
 
 import { icons } from "./icons.js";
-import { initPixelPet } from "./pixelPet.js";
+import { createMacBook } from "./macbook/macbook.js";
 import { escapeHtml, fmtBytes, state } from "./state.js";
 
 function isUsbLockedIdle() {
@@ -23,19 +24,16 @@ function getSelectedSummaryStats() {
   return { count, bytes };
 }
 
-const MAX_LOG_LINES = 200;
 let doneResetTimer = null;
 let toastTimer = null;
-let snapTimer = null;
-let petCtrl = null;
+/** @type {ReturnType<typeof createMacBook> | null} */
+let mb = null;
 
-function formatLogTime(tsSec) {
-  const d = tsSec ? new Date(tsSec * 1000) : new Date();
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
-}
+const GUIDE = [
+  { title: "用数据线连接 iPhone 与 Mac", sub: "请使用支持数据传输的 USB 线。" },
+  { title: "解锁手机并信任此电脑", sub: "首次连接若弹出「信任此电脑」，点信任并输入锁屏密码。" },
+  { title: "悬停按空格预览，确认后清理", sub: "删除会直接从 iPhone 释放空间，Mac 上不留备份垃圾，删前请预览确认。" },
+];
 
 export function showToast(text) {
   const el = document.getElementById("appleToast");
@@ -52,56 +50,30 @@ export function setConsoleMode(mode) {
   const valid = mode === "collapsed" || mode === "expanded" ? mode : "mini";
   state.consoleMode = valid;
   localStorage.setItem("photo_cleaner_console_mode_v2", valid);
-
-  const widget = document.getElementById("macbookWidget");
-  const pill = document.getElementById("macbookDockPill");
-  if (!widget || !pill) return;
-
-  if (valid === "collapsed") {
-    widget.classList.add("hidden");
-    widget.classList.remove("expanded");
-    pill.classList.remove("hidden");
-  } else {
-    widget.classList.remove("hidden");
-    widget.classList.toggle("expanded", valid === "expanded");
-    pill.classList.add("hidden");
-    requestAnimationFrame(() => clampMacBookPosition());
-  }
+  mb?.setMode(valid);
 }
 
-export function clampMacBookPosition() {
-  const widget = document.getElementById("macbookWidget");
-  if (!widget || widget.classList.contains("hidden") || !widget.style.left) return;
-  const rect = widget.getBoundingClientRect();
-  const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-  const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-  widget.style.left = `${Math.min(maxLeft, Math.max(8, rect.left))}px`;
-  widget.style.top = `${Math.min(maxTop, Math.max(8, rect.top))}px`;
-}
+/** 位置夹紧已由共享组件在 resize 时自动处理，保留导出以兼容旧调用。 */
+export function clampMacBookPosition() {}
 
 export function renderEmptyTerminalSummary() {
-  const body = document.getElementById("termLogs");
-  if (!body) return;
-  if (body.querySelector(".log-line")) return;
-
+  if (!mb) return;
   const totalCount = state.catalog?.summary?.totalCount ?? 0;
   const estBytes = Number(state.analysis?.summary?.estimatedTotalReclaimBytes || 0);
   const ocr = state.ocrStatus || {};
   const { count: selCount, bytes: selBytes } = getSelectedSummaryStats();
 
-  // 场景 A：已插线但设备未解锁，第一时间给足显眼引导
+  // 场景 A：已插线但设备未解锁
   if (isUsbLockedIdle()) {
-    body.innerHTML = `
-      <div class="term-empty-summary">
-        <div class="term-empty-row"><span class="term-empty-k">状态</span><span class="term-empty-v term-warn-text">未解锁，请解锁 iPhone</span></div>
-        <div class="term-empty-row"><span class="term-empty-k">操作</span><span class="term-empty-v">解锁并保持亮屏（首次连接请点“信任”）</span></div>
-        <div class="term-empty-row"><span class="term-empty-k">自动</span><span class="term-empty-v">解锁后将自动就绪，无需重插数据线</span></div>
-      </div>
-    `;
+    mb.setEmpty([
+      ["状态", "未解锁，请解锁 iPhone", "warn"],
+      ["操作", "解锁并保持亮屏（首次连接请点「信任」）"],
+      ["自动", "解锁后自动就绪，无需重插数据线"],
+    ]);
     return;
   }
 
-  // 场景 B：已插线且已解锁，展示高价值实时通道、可释放空间与搜索就绪度
+  // 场景 B：已连接
   if (state.usbConnected) {
     const speedLabel = state.usbDevices?.[0]?.linkSpeedLabel || "";
     const channelText = speedLabel
@@ -109,129 +81,72 @@ export function renderEmptyTerminalSummary() {
       : (state.daemonReady ? "USB 直连就绪" : "USB 已连接，正在就绪…");
 
     let spaceText = "点右上角「同步」扫描相册";
-    if (selCount > 0) {
-      spaceText = `已选 ${selCount} 项 · 将释放 ${fmtBytes(selBytes)}`;
-    } else if (estBytes > 0) {
-      spaceText = `预计可释放 ${fmtBytes(estBytes)}`;
-    } else if (state.catalog) {
-      spaceText = `共 ${totalCount.toLocaleString()} 项 · 空间很干净`;
-    }
+    if (selCount > 0) spaceText = `已选 ${selCount} 项 · 将释放 ${fmtBytes(selBytes)}`;
+    else if (estBytes > 0) spaceText = `预计可释放 ${fmtBytes(estBytes)}`;
+    else if (state.catalog) spaceText = `共 ${totalCount.toLocaleString()} 项 · 空间很干净`;
 
     let ocrText = "悬停按空格预览 · ⌘K 快速搜索";
     if (ocr.totalCount > 0) {
-      if (ocr.running && ocr.indexedCount < ocr.totalCount) {
-        ocrText = `文字识别 ${ocr.indexedCount} / ${ocr.totalCount}`;
-      } else if (ocr.indexedCount >= ocr.totalCount) {
-        ocrText = `已索引 ${ocr.indexedCount.toLocaleString()} 张 · ⌘K 搜图内文字`;
-      }
+      if (ocr.running && ocr.indexedCount < ocr.totalCount) ocrText = `文字识别 ${ocr.indexedCount} / ${ocr.totalCount}`;
+      else if (ocr.indexedCount >= ocr.totalCount) ocrText = `已索引 ${ocr.indexedCount.toLocaleString()} 张 · ⌘K 搜图内文字`;
     }
-
-    body.innerHTML = `
-      <div class="term-empty-summary">
-        <div class="term-empty-row"><span class="term-empty-k">通道</span><span class="term-empty-v">${escapeHtml(channelText)}</span></div>
-        <div class="term-empty-row"><span class="term-empty-k">空间</span><span class="term-empty-v">${escapeHtml(spaceText)}</span></div>
-        <div class="term-empty-row"><span class="term-empty-k">检索</span><span class="term-empty-v">${escapeHtml(ocrText)}</span></div>
-      </div>
-    `;
+    mb.setEmpty([
+      ["通道", channelText, state.daemonReady ? "ok" : undefined],
+      ["空间", spaceText],
+      ["检索", ocrText],
+    ]);
     return;
   }
 
   // 场景 C：未插线 / 离线浏览
-  const connText = state.catalog ? "已断开 · 离线浏览中" : "未检测到 iPhone";
-  const albumText = state.catalog
-    ? `本地缓存 ${totalCount.toLocaleString()} 项${estBytes > 0 ? ` · 可释放 ${fmtBytes(estBytes)}` : ""}`
-    : "请用数据线连接 iPhone 与 Mac";
-  body.innerHTML = `
-    <div class="term-empty-summary">
-      <div class="term-empty-row"><span class="term-empty-k">连接</span><span class="term-empty-v">${escapeHtml(connText)}</span></div>
-      <div class="term-empty-row"><span class="term-empty-k">相册</span><span class="term-empty-v">${escapeHtml(albumText)}</span></div>
-      <div class="term-empty-row"><span class="term-empty-k">提示</span><span class="term-empty-v">插线并解锁屏幕后自动识别就绪</span></div>
-    </div>
-  `;
+  mb.setEmpty([
+    ["连接", state.catalog ? "已断开 · 离线浏览中" : "未检测到 iPhone"],
+    ["相册", state.catalog
+      ? `本地缓存 ${totalCount.toLocaleString()} 项${estBytes > 0 ? ` · 可释放 ${fmtBytes(estBytes)}` : ""}`
+      : "请用数据线连接 iPhone 与 Mac"],
+    ["提示", "插线并解锁屏幕后自动识别就绪"],
+  ]);
 }
 
 export function setTermTab(tab) {
   state.termTab = tab === "guide" ? "guide" : "logs";
-  const logsEl = document.getElementById("termLogs");
-  const guideEl = document.getElementById("guidePane");
-  const segLogs = document.getElementById("segLogs");
-  const segGuide = document.getElementById("segGuide");
-
-  logsEl?.classList.toggle("hidden", state.termTab !== "logs");
-  guideEl?.classList.toggle("active", state.termTab === "guide");
-  segLogs?.classList.toggle("active", state.termTab === "logs");
-  segGuide?.classList.toggle("active", state.termTab === "guide");
+  mb?.setTab(state.termTab);
 }
 
-export function setCharacterMood(mood, captionText, islandText, pctText = "") {
-  const widget = document.getElementById("macbookWidget");
-  const caption = document.getElementById("petCaption");
-  const diText = document.getElementById("diText");
-  const petPct = document.getElementById("petPct");
-
-  if (widget) widget.setAttribute("data-mood", mood);
-  if (caption && captionText !== undefined) caption.textContent = captionText;
-  if (diText && islandText !== undefined) diText.textContent = islandText;
-  if (petPct) petPct.textContent = pctText || "";
-  if (petCtrl) petCtrl.setMood(mood);
+export function setCharacterMood(mood, captionText, islandText, pct = null) {
+  mb?.setStatus({
+    mood,
+    caption: captionText,
+    island: islandText,
+    pct: typeof pct === "number" ? pct : null,
+  });
 }
 
 export function clearConsoleLogs() {
-  const body = document.getElementById("termLogs");
-  if (body) {
-    body.innerHTML = "";
-    renderEmptyTerminalSummary();
-  }
+  mb?.clear();
+  renderEmptyTerminalSummary();
 }
 
 export function appendLogEvent(evt) {
-  const body = document.getElementById("termLogs");
-  if (!body) return;
-
-  const emptySummary = body.querySelector(".term-empty-summary");
-  if (emptySummary) emptySummary.remove();
-
-  const row = document.createElement("div");
-  row.className = "log-line";
-  const tag = escapeHtml(evt.tag || "SYS");
-  const level = escapeHtml(evt.level || "info");
-  const msg = escapeHtml(evt.msg || "");
-  row.innerHTML = `
-    <span class="log-ts">${formatLogTime(evt.ts)}</span>
-    <span class="log-tag ${tag}">${tag}</span>
-    <span class="log-msg ${level}">${msg}</span>
-  `;
-  body.appendChild(row);
-
-  while (body.childNodes.length > MAX_LOG_LINES) {
-    body.removeChild(body.firstChild);
-  }
-  body.scrollTop = body.scrollHeight;
+  mb?.log(evt);
 }
 
 function renderIdleStatusFromUsb() {
   const dot = document.getElementById("deviceStatusDot");
   const statusText = document.getElementById("deviceStatusText");
-  const dockDot = document.getElementById("dockStatusDot");
-  const dockText = document.getElementById("dockPillText");
 
   if (isUsbLockedIdle()) {
     dot?.classList.remove("offline", "busy");
     dot?.classList.add("locked");
-    dockDot?.classList.remove("offline", "busy");
-    dockDot?.classList.add("locked");
     if (statusText) statusText.textContent = "未解锁 · 请解锁";
-    setCharacterMood("locked", "手机未解锁，请解锁 iPhone 后自动就绪", "未解锁", "");
-    if (dockText) dockText.textContent = "未解锁";
+    setCharacterMood("locked", "手机未解锁，请解锁 iPhone 后自动就绪", "未解锁", null);
     return;
   }
 
   dot?.classList.remove("locked");
-  dockDot?.classList.remove("locked");
 
   if (state.usbConnected) {
     dot?.classList.remove("offline");
-    dockDot?.classList.remove("offline");
     const batObj = state.deviceStats?.diagnostics?.battery;
     const pct = (batObj?.currentCapacity > 0)
       ? Number(batObj.currentCapacity)
@@ -256,20 +171,15 @@ function renderIdleStatusFromUsb() {
       idleCaption = "直连就绪，悬停按空格秒看原图与视频";
     }
     // 右下角迷你 MacBook 灵动岛与收起胶囊保持极简连接状态
-    setCharacterMood("idle", idleCaption, "已连接", "");
-    if (dockText) dockText.textContent = "已连接";
+    setCharacterMood("idle", idleCaption, "已连接", null);
   } else if (state.catalog) {
     dot?.classList.add("offline");
-    dockDot?.classList.add("offline");
     if (statusText) statusText.textContent = "已断开 · 离线浏览";
-    setCharacterMood("offline", "离线浏览中，插上数据线可播视频或清理", "离线", "");
-    if (dockText) dockText.textContent = "离线";
+    setCharacterMood("offline", "离线浏览中，插上数据线可播视频或清理", "离线", null);
   } else {
     dot?.classList.add("offline");
-    dockDot?.classList.add("offline");
     if (statusText) statusText.textContent = "未连接";
-    setCharacterMood("offline", "用数据线连接 iPhone 以同步相册", "未连接", "");
-    if (dockText) dockText.textContent = "未连接";
+    setCharacterMood("offline", "用数据线连接 iPhone 以同步相册", "未连接", null);
   }
 }
 
@@ -300,9 +210,6 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
   const t = state.task;
   const dot = document.getElementById("deviceStatusDot");
   const statusText = document.getElementById("deviceStatusText");
-  const dockDot = document.getElementById("dockStatusDot");
-  const dockText = document.getElementById("dockPillText");
-  const progressFill = document.getElementById("termProgressFill");
   const btnRescan = document.getElementById("btnRescan");
   const btnRescanText = document.getElementById("btnRescanText");
   const isScanningJob = Boolean(t.running) && t.kind !== "delete" && t.phase !== "deleting";
@@ -330,11 +237,6 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
       dot.classList.toggle("busy", !isLocked);
       dot.classList.toggle("locked", isLocked);
     }
-    if (dockDot) {
-      dockDot.classList.remove("offline");
-      dockDot.classList.toggle("busy", !isLocked);
-      dockDot.classList.toggle("locked", isLocked);
-    }
 
     if (isLocked) {
       if (statusText) statusText.textContent = "未解锁";
@@ -342,9 +244,8 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
         "locked",
         "手机未解锁，请解锁 iPhone 后自动继续",
         "未解锁",
-        ""
+        null
       );
-      if (dockText) dockText.textContent = "未解锁";
       return;
     }
 
@@ -356,7 +257,6 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
     }
 
     const pct = t.total > 0 ? Math.min(100, Math.round((t.current / t.total) * 100)) : 20;
-    if (progressFill) progressFill.style.width = `${pct}%`;
 
     const isDeleting = t.kind === "delete" || t.phase === "deleting";
     const diLabel = isChecking
@@ -371,34 +271,26 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
         ? "正在检测连接与解锁状态…"
         : (t.last_log || (isDeleting ? "正在清理选中项目…" : "正在同步相册…")),
       diLabel,
-      t.total > 0 && !isChecking ? `${pct}%` : ""
+      t.total > 0 && !isChecking ? pct : null
     );
-    if (dockText) dockText.textContent = diLabel;
   } else {
     dot?.classList.remove("busy", "locked");
-    dockDot?.classList.remove("busy", "locked");
 
     if (t.last_error) {
-      if (progressFill) progressFill.style.width = "0%";
       const isNoDevice = t.last_error.includes("未检测到") || t.last_error.includes("断开") || !state.usbConnected;
       if (dot) dot.classList.toggle("offline", isNoDevice);
-      if (dockDot) dockDot.classList.toggle("offline", isNoDevice);
       if (statusText) statusText.textContent = isNoDevice ? "未连接" : "请解锁手机";
 
       setCharacterMood(
         "offline",
         isNoDevice ? "用数据线连接 iPhone 以同步相册" : t.last_error,
         isNoDevice ? "未连接" : "需解锁",
-        ""
+        null
       );
-      if (dockText) dockText.textContent = isNoDevice ? "未连接" : "需解锁";
     } else if (isJobFinished) {
       dot?.classList.remove("offline");
-      dockDot?.classList.remove("offline");
       if (statusText) statusText.textContent = state.usbConnected ? "已连接" : "已完成";
-      if (progressFill) progressFill.style.width = "100%";
-      setCharacterMood("done", customDoneCaption || "全部处理完成", "已完成", "");
-      if (dockText) dockText.textContent = "已完成";
+      setCharacterMood("done", customDoneCaption || "全部处理完成", "已完成", 100);
       clearTimeout(doneResetTimer);
       doneResetTimer = setTimeout(() => {
         if (!state.task.running) {
@@ -406,7 +298,6 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
         }
       }, 2400);
     } else {
-      if (progressFill) progressFill.style.width = t.phase === "done" ? "100%" : "0%";
       renderIdleStatusFromUsb();
       if (!state.catalog) setTermTab("guide");
     }
@@ -414,134 +305,19 @@ export function updateTaskVisuals(task, isJobFinished = false, customDoneCaption
 }
 
 export function initMacBookWidgetInteractions() {
-  const widget = document.getElementById("macbookWidget");
-  const menubar = document.getElementById("macbookMenubar");
-  const base = document.getElementById("macbookBase");
-  if (!widget) return;
-
-  petCtrl = initPixelPet("pixelPetCanvas");
-  const stage = document.querySelector(".pet-stage");
-  stage?.addEventListener("click", () => {
-    petCtrl?.poke();
+  if (mb) return;
+  mb = createMacBook({
+    storageKey: "photo_cleaner.mbk",
+    label: "连接与运行终端",
+    defaultMode: state.consoleMode === "expanded" || state.consoleMode === "mini" ? state.consoleMode : "collapsed",
+    guide: GUIDE,
+    tags: { USB: "blue", CACHE: "purple", THUMB: "cyan", VISION: "green", OCR: "green", DELETE: "red", DONE: "green", SYS: "gray" },
+    idleIsland: "未连接",
+    idleCaption: "用数据线连接 iPhone 以同步相册",
+    onToast: showToast,
   });
-
-  setConsoleMode(state.consoleMode, false);
+  setConsoleMode(state.consoleMode);
   setTermTab(state.termTab);
-
-  let dragging = false;
-  let moved = false;
-  let startX = 0;
-  let startY = 0;
-  let startLeft = 0;
-  let startTop = 0;
-
-  function snapToNearestCornerIfClose() {
-    if (!moved || !widget.style.left) return;
-    const rect = widget.getBoundingClientRect();
-    const padX = 24;
-    const padY = 22;
-    const snapDist = 44;
-    const rightLeft = Math.max(8, window.innerWidth - rect.width - padX);
-    const bottomTop = Math.max(8, window.innerHeight - rect.height - padY);
-    const corners = [
-      { left: padX, top: 68 },          // 左上安全区
-      { left: rightLeft, top: 68 },     // 右上安全区
-      { left: padX, top: bottomTop },   // 左下角
-      { left: rightLeft, top: bottomTop }, // 右下默认角
-    ];
-    let target = null;
-    for (const c of corners) {
-      if (Math.hypot(rect.left - c.left, rect.top - c.top) <= snapDist) {
-        target = c;
-        break;
-      }
-    }
-    if (target) {
-      widget.classList.add("is-snapping");
-      widget.style.left = `${target.left}px`;
-      widget.style.top = `${target.top}px`;
-      clearTimeout(snapTimer);
-      snapTimer = setTimeout(() => widget.classList.remove("is-snapping"), 360);
-    }
-  }
-
-  function resetMacBookPosition() {
-    if (!widget.style.left) return;
-    const rect = widget.getBoundingClientRect();
-    const targetLeft = Math.max(8, window.innerWidth - rect.width - 24);
-    const targetTop = Math.max(8, window.innerHeight - rect.height - 22);
-    widget.classList.add("is-snapping");
-    widget.style.left = `${targetLeft}px`;
-    widget.style.top = `${targetTop}px`;
-    clearTimeout(snapTimer);
-    snapTimer = setTimeout(() => {
-      widget.classList.remove("is-snapping");
-      widget.style.left = "";
-      widget.style.top = "";
-      widget.style.right = "";
-      widget.style.bottom = "";
-    }, 360);
-    showToast("小电脑已归位");
-  }
-
-  function onPointerDown(e) {
-    if (e.target.closest("button")) return;
-    dragging = true;
-    moved = false;
-    widget.classList.remove("is-snapping");
-    const rect = widget.getBoundingClientRect();
-    widget.style.left = `${rect.left}px`;
-    widget.style.top = `${rect.top}px`;
-    widget.style.right = "auto";
-    widget.style.bottom = "auto";
-    startX = e.clientX;
-    startY = e.clientY;
-    startLeft = rect.left;
-    startTop = rect.top;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  }
-
-  function onPointerMove(e) {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
-    const rect = widget.getBoundingClientRect();
-    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
-    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
-    const nextLeft = Math.min(maxLeft, Math.max(8, startLeft + dx));
-    const nextTop = Math.min(maxTop, Math.max(8, startTop + dy));
-    widget.style.left = `${nextLeft}px`;
-    widget.style.top = `${nextTop}px`;
-  }
-
-  function onPointerUp() {
-    if (!dragging) return;
-    dragging = false;
-    snapToNearestCornerIfClose();
-  }
-
-  [menubar, base].forEach((handle) => {
-    if (!handle) return;
-    handle.addEventListener("pointerdown", onPointerDown);
-    handle.addEventListener("pointermove", onPointerMove);
-    handle.addEventListener("pointerup", onPointerUp);
-    handle.addEventListener("pointercancel", onPointerUp);
-  });
-
-  base?.addEventListener("dblclick", resetMacBookPosition);
-
-  document.getElementById("tlClose")?.addEventListener("click", () => setConsoleMode("collapsed"));
-  document.getElementById("tlMinimize")?.addEventListener("click", () => setConsoleMode("collapsed"));
-  document.getElementById("tlExpand")?.addEventListener("click", () => {
-    setConsoleMode(state.consoleMode === "expanded" ? "mini" : "expanded");
-  });
-  menubar?.addEventListener("dblclick", (e) => {
-    if (e.target.closest("button")) return;
-    setConsoleMode(state.consoleMode === "expanded" ? "mini" : "expanded");
-  });
-  window.addEventListener("resize", clampMacBookPosition);
-  document.getElementById("macbookDockPill")?.addEventListener("click", () => setConsoleMode("mini"));
-  document.getElementById("segLogs")?.addEventListener("click", () => setTermTab("logs"));
-  document.getElementById("segGuide")?.addEventListener("click", () => setTermTab("guide"));
+  mb.setStatus({ mood: "offline", island: "未连接", caption: "用数据线连接 iPhone 以同步相册" });
+  renderEmptyTerminalSummary();
 }

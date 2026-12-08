@@ -6,6 +6,7 @@
   <title>iPhone 相册瘦身</title>
   <link rel="stylesheet" href="/styles/tokens.css" />
   <link rel="stylesheet" href="/styles/app.css" />
+  <link rel="stylesheet" href="/js/macbook/macbook.css" />
 </head>
 <body>
 
@@ -83,86 +84,7 @@
 <!-- 顶部轻提示 Toast -->
 <div id="appleToast" class="toast" role="status"></div>
 
-<!-- 悬浮可拖拽迷你 MacBook Pro（严丝合缝一体化机身 + macOS 原生弹簧收放 + 居中灵动岛） -->
-<aside id="macbookWidget" class="macbook-widget hidden" data-mood="offline" aria-label="连接与运行终端">
-  <div class="macbook-lid">
-    <div class="macbook-cam-dot" aria-hidden="true"></div>
-    <div class="macbook-screen">
-      <div id="macbookMenubar" class="macbook-menubar" title="按住此处可自由拖拽位置">
-        <div class="traffic-lights">
-          <button id="tlClose" class="tl-btn red" type="button" title="收起"></button>
-          <button id="tlMinimize" class="tl-btn yellow" type="button" title="收起"></button>
-          <button id="tlExpand" class="tl-btn green" type="button" title="放大 / 还原"></button>
-        </div>
-
-        <div class="macbook-status-slot">
-          <div id="dynamicIsland" class="dynamic-island">
-            <span class="di-dot"></span>
-            <span class="di-spinner"></span>
-            <span id="diText" class="di-text tabular">未连接</span>
-          </div>
-        </div>
-
-        <div class="macbook-menu-right">
-          <div class="seg-switch">
-            <button id="segLogs" class="seg-btn active" type="button">终端</button>
-            <button id="segGuide" class="seg-btn" type="button">指引</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="macbook-viewport">
-        <div class="term-pane">
-          <div id="termLogs" class="term-logs"></div>
-          <div id="guidePane" class="guide-pane">
-            <div class="guide-step">
-              <span class="guide-num">1</span>
-              <div>
-                <div class="guide-title">用数据线连接 iPhone 与 Mac</div>
-                <div class="guide-sub">请使用支持数据传输的 USB 线。</div>
-              </div>
-            </div>
-            <div class="guide-step">
-              <span class="guide-num">2</span>
-              <div>
-                <div class="guide-title">解锁手机并信任此电脑</div>
-                <div class="guide-sub">若首次连接弹出「信任此电脑」，请点击信任并输密码。</div>
-              </div>
-            </div>
-            <div class="guide-step">
-              <span class="guide-num">3</span>
-              <div>
-                <div class="guide-title">悬停按空格预览确认后清理</div>
-                <div class="guide-sub">删除会直接从 iPhone 彻底释放空间，不在 Mac 留备份垃圾，删前请预览确认。</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="pet-status-bar">
-          <div class="pet-stage" title="点点我">
-            <canvas id="pixelPetCanvas" class="pet-canvas" width="58" height="28"></canvas>
-          </div>
-          <div id="petCaption" class="pet-caption">用数据线连接 iPhone 以同步相册</div>
-          <div id="petPct" class="pet-pct tabular"></div>
-        </div>
-
-        <div class="term-progress-bar">
-          <div id="termProgressFill" class="term-progress-fill"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div id="macbookBase" class="macbook-base" title="按住拖动位置，双击底座丝滑归位"></div>
-  <div class="macbook-feet" aria-hidden="true"><span></span><span></span></div>
-</aside>
-
-<!-- 收起后的右下角悬浮小胶囊 -->
-<button id="macbookDockPill" class="macbook-dock-pill hidden" type="button" title="展开迷你控制台">
-  <span id="dockStatusDot" class="status-dot offline"></span>
-  <span id="dockTerminalIcon" style="display:flex;"></span>
-  <span id="dockPillText">未连接</span>
-</button>
+<!-- 悬浮迷你 MacBook Pro 由共享组件 js/macbook/ 动态生成（与「灵枢」同源） -->
 
 <!-- 底部悬浮操作灵动岛 -->
 <div id="floatingIsland" class="floating-island">
