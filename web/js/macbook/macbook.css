@@ -46,8 +46,8 @@
   transform: translateY(16px) scale(0.86);
 }
 .mbk[data-corner="top-right"] {
-  top: 56px;
-  right: 20px;
+  top: 52px;
+  right: 16px;
   bottom: auto;
   transform-origin: top right;
 }
@@ -281,7 +281,7 @@
 .mbk-logs,
 .mbk-guide { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .mbk-logs {
-  padding: 9px 12px;
+  padding: 28px 12px 9px;
   color: #d1d5db;
   font: 11px/1.55 var(--mbk-mono);
   user-select: text;
@@ -340,7 +340,7 @@
 .mbk-line.is-success .mbk-msg { color: #86efac; }
 .mbk.is-errors-only .mbk-line:not(.is-warn):not(.is-error) { display: none; }
 
-/* 悬停日志区时出现的小工具 */
+/* 日志区右上角微透明常驻小工具 */
 .mbk-tools {
   position: absolute;
   top: 6px;
@@ -348,8 +348,8 @@
   z-index: 3;
   display: flex;
   gap: 4px;
-  opacity: 0;
-  transform: translateY(-2px);
+  opacity: 0.78;
+  transform: none;
   transition: opacity 0.16s ease, transform 0.2s var(--mbk-ease);
 }
 .mbk-pane:hover .mbk-tools,

@@ -82,6 +82,7 @@ function ring(cls) {
  * @param {string} [opts.label="运行终端"]            无障碍名称
  * @param {"mini"|"expanded"|"collapsed"} [opts.defaultMode="mini"]
  * @param {"bottom-right"|"top-right"} [opts.defaultCorner="bottom-right"] 默认停靠角落
+ * @param {{label:string, title?:string, onClick:Function}[]} [opts.actions] 日志工具栏附加按钮
  * @param {string} [opts.hotkey="j"]                ⌘/Ctrl + 该键 呼出 / 收起；传空串关闭
  * @param {number} [opts.maxLines=240]
  * @param {(text:string)=>void} [opts.onToast]
@@ -97,6 +98,7 @@ export function createMacBook(opts = {}) {
     label = "运行终端",
     defaultMode = "mini",
     defaultCorner = "bottom-right",
+    actions = [],
     hotkey = "j",
     maxLines = 240,
     onToast = () => {},
@@ -166,6 +168,12 @@ export function createMacBook(opts = {}) {
   const btnErr = el("button", "mbk-btn mbk-tool", { type: "button", "aria-pressed": "false", text: "仅异常" });
   const btnCopy = el("button", "mbk-btn mbk-tool", { type: "button", text: "复制" });
   tools.append(btnErr, btnCopy);
+  for (const act of actions || []) {
+    if (!act || !act.label || typeof act.onClick !== "function") continue;
+    const b = el("button", "mbk-btn mbk-tool", { type: "button", text: act.label, ...(act.title ? { title: act.title } : {}) });
+    b.addEventListener("click", () => act.onClick());
+    tools.append(b);
+  }
   const follow = el("button", "mbk-btn mbk-follow", { type: "button", text: "回到最新 ↓" });
   pane.append(logs, guidePane, tools, follow);
 
