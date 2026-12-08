@@ -34,6 +34,8 @@ const MODES = ["mini", "expanded", "collapsed"];
 const EDGE = 8;
 const PAD_X = 24;
 const PAD_Y = 22;
+const TOP_X = 20;
+const TOP_Y = 56;
 const SNAP = 48;
 
 function el(tag, cls, attrs = {}) {
@@ -79,6 +81,7 @@ function ring(cls) {
  * @param {{title:string, sub?:string}[]} [opts.guide] 「指引」分页内容；为空则不显示分段控件
  * @param {string} [opts.label="运行终端"]            无障碍名称
  * @param {"mini"|"expanded"|"collapsed"} [opts.defaultMode="mini"]
+ * @param {"bottom-right"|"top-right"} [opts.defaultCorner="bottom-right"] 默认停靠角落
  * @param {string} [opts.hotkey="j"]                ⌘/Ctrl + 该键 呼出 / 收起；传空串关闭
  * @param {number} [opts.maxLines=240]
  * @param {(text:string)=>void} [opts.onToast]
@@ -93,6 +96,7 @@ export function createMacBook(opts = {}) {
     guide = [],
     label = "运行终端",
     defaultMode = "mini",
+    defaultCorner = "bottom-right",
     hotkey = "j",
     maxLines = 240,
     onToast = () => {},
@@ -119,7 +123,8 @@ export function createMacBook(opts = {}) {
   };
 
   /* ---------- DOM ---------- */
-  const root = el("aside", "mbk", { "aria-label": label, "data-mood": "idle" });
+  const corner = defaultCorner === "top-right" ? "top-right" : "bottom-right";
+  const root = el("aside", "mbk", { "aria-label": label, "data-mood": "idle", "data-corner": corner });
   const lid = el("div", "mbk-lid");
   const cam = el("div", "mbk-cam", { "aria-hidden": "true" });
   const screen = el("div", "mbk-screen");
@@ -204,6 +209,7 @@ export function createMacBook(opts = {}) {
   let lastMsg = "";
   let doneTimer = null;
   let snapTimer = null;
+  let clampTimer = null;
   let lineCount = 0;
   let emptyRows = [];
 
@@ -368,7 +374,13 @@ export function createMacBook(opts = {}) {
     dock.classList.toggle("is-visible", mode === "collapsed");
     root.setAttribute("aria-hidden", String(mode === "collapsed"));
     if (persist) store.set("mode", mode);
-    if (mode !== "collapsed") requestAnimationFrame(() => requestAnimationFrame(clamp));
+    if (mode !== "collapsed") {
+      // 打开 / 放大时按“最终尺寸”夹紧，过渡结束后再校一次，保证整机始终完整可见
+      clamp(mode);
+      requestAnimationFrame(() => clamp(mode));
+      clearTimeout(clampTimer);
+      clampTimer = setTimeout(() => clamp(mode), 380);
+    }
   }
 
   btnClose.addEventListener("click", () => setMode("collapsed"));
@@ -396,12 +408,37 @@ export function createMacBook(opts = {}) {
     root.style.bottom = "auto";
   }
 
-  function clamp() {
-    if (!root.style.left || mode === "collapsed") return;
-    const r = root.getBoundingClientRect();
-    const maxL = Math.max(EDGE, window.innerWidth - r.width - EDGE);
-    const maxT = Math.max(EDGE, window.innerHeight - r.height - EDGE);
-    place(Math.min(maxL, Math.max(EDGE, r.left)), Math.min(maxT, Math.max(EDGE, r.top)));
+  /** 预期布局尺寸（不受收起动画 scale 或宽度过渡中值影响） */
+  function expectedSize(targetMode = mode) {
+    const targetW = Math.min(targetMode === "expanded" ? 480 : 368, Math.max(120, window.innerWidth - 16));
+    const targetScreenH = Math.min(targetMode === "expanded" ? 300 : 224, Math.max(100, window.innerHeight - 150));
+    const chromeH = Math.max(24, (root.offsetHeight && screen.offsetHeight ? root.offsetHeight - screen.offsetHeight : 36));
+    const targetH = targetScreenH + chromeH;
+    return {
+      w: targetMode === "expanded" ? Math.max(root.offsetWidth || 0, targetW) : (root.offsetWidth || targetW),
+      h: targetMode === "expanded" ? Math.max(root.offsetHeight || 0, targetH) : (root.offsetHeight || targetH),
+    };
+  }
+  function size() {
+    return expectedSize(mode);
+  }
+  function bounds(targetMode = mode) {
+    const { w, h } = expectedSize(targetMode);
+    return { maxL: Math.max(EDGE, window.innerWidth - w - EDGE), maxT: Math.max(EDGE, window.innerHeight - h - EDGE), w, h };
+  }
+  function clamp(targetMode = mode) {
+    const { maxL, maxT, w, h } = bounds(targetMode);
+    if (!root.style.left) {
+      if (targetMode === "collapsed") return;
+      const cssL = corner === "top-right" ? window.innerWidth - TOP_X - w : window.innerWidth - PAD_X - w;
+      const cssT = corner === "top-right" ? TOP_Y : window.innerHeight - PAD_Y - h;
+      if (cssL >= EDGE && cssT >= EDGE && cssL <= maxL && cssT <= maxT) return;
+      place(Math.min(maxL, Math.max(EDGE, cssL)), Math.min(maxT, Math.max(EDGE, cssT)));
+      return;
+    }
+    const l = parseFloat(root.style.left) || 0;
+    const t = parseFloat(root.style.top) || 0;
+    place(Math.min(maxL, Math.max(EDGE, l)), Math.min(maxT, Math.max(EDGE, t)));
   }
 
   function animateTo(left, top, after) {
@@ -415,12 +452,14 @@ export function createMacBook(opts = {}) {
   }
 
   function home() {
-    const r = root.getBoundingClientRect();
-    animateTo(Math.max(EDGE, window.innerWidth - r.width - PAD_X), Math.max(EDGE, window.innerHeight - r.height - PAD_Y), () => {
+    const { w, h } = expectedSize(mode);
+    const targetL = Math.max(EDGE, window.innerWidth - w - (corner === "top-right" ? TOP_X : PAD_X));
+    const targetT = corner === "top-right" ? Math.max(EDGE, TOP_Y) : Math.max(EDGE, window.innerHeight - h - PAD_Y);
+    animateTo(targetL, targetT, () => {
       root.style.left = root.style.top = root.style.right = root.style.bottom = "";
       store.set("pos", null);
     });
-    onToast("小电脑已归位");
+    onToast("已回到默认位置");
   }
 
   let drag = null;
@@ -438,9 +477,7 @@ export function createMacBook(opts = {}) {
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
-    const r = root.getBoundingClientRect();
-    const maxL = Math.max(EDGE, window.innerWidth - r.width - EDGE);
-    const maxT = Math.max(EDGE, window.innerHeight - r.height - EDGE);
+    const { maxL, maxT } = bounds();
     place(Math.min(maxL, Math.max(EDGE, drag.l + dx)), Math.min(maxT, Math.max(EDGE, drag.t + dy)));
   }
   function onUp(e) {
@@ -450,8 +487,9 @@ export function createMacBook(opts = {}) {
     root.classList.remove("is-dragging");
     if (!moved) return;
     const r = root.getBoundingClientRect();
-    const rightL = Math.max(EDGE, window.innerWidth - r.width - PAD_X);
-    const bottomT = Math.max(EDGE, window.innerHeight - r.height - PAD_Y);
+    const { w, h } = size();
+    const rightL = Math.max(EDGE, window.innerWidth - w - PAD_X);
+    const bottomT = Math.max(EDGE, window.innerHeight - h - PAD_Y);
     const topT = 64;
     const corners = [
       [PAD_X, topT],
@@ -462,7 +500,9 @@ export function createMacBook(opts = {}) {
     const hit = corners.find(([l, t]) => Math.hypot(r.left - l, r.top - t) <= SNAP);
     if (hit) animateTo(hit[0], hit[1]);
     const fin = hit || [r.left, r.top];
-    store.set("pos", { l: fin[0] / window.innerWidth, t: fin[1] / window.innerHeight });
+    const { maxL, maxT } = bounds(mode);
+    const clampedFin = [Math.min(maxL, Math.max(EDGE, fin[0])), Math.min(maxT, Math.max(EDGE, fin[1]))];
+    store.set("pos", { l: clampedFin[0] / window.innerWidth, t: clampedFin[1] / window.innerHeight });
   }
   for (const h of [bar, base]) {
     h.addEventListener("pointerdown", onDown);
@@ -476,7 +516,10 @@ export function createMacBook(opts = {}) {
     if (e.target.closest("button")) return;
     setMode(mode === "expanded" ? "mini" : "expanded");
   });
-  window.addEventListener("resize", clamp);
+  root.addEventListener("transitionend", (e) => {
+    if (e.target === root && (e.propertyName === "width" || e.propertyName === "transform")) clamp(mode);
+  });
+  window.addEventListener("resize", () => clamp(mode));
 
   /* ---------- 初始化 ---------- */
   setGuide(guide);
@@ -486,8 +529,8 @@ export function createMacBook(opts = {}) {
   const saved = store.get("pos");
   if (saved && typeof saved.l === "number") {
     requestAnimationFrame(() => {
-      place(saved.l * window.innerWidth, saved.t * window.innerHeight);
-      clamp();
+      place(Math.round(saved.l * window.innerWidth), Math.round(saved.t * window.innerHeight));
+      clamp("mini");
     });
   }
   requestAnimationFrame(() => root.classList.add("is-ready"));
